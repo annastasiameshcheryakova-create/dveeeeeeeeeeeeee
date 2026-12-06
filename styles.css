@@ -1,163 +1,8 @@
-<!DOCTYPE html>
-<html lang="uk">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>МережаЗв'язків • Теорія Графів</title>
-    <link rel="stylesheet" href="styles.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/webxr/ARButton.js"></script>
-    
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" rel="stylesheet">
-</head>
-<body>
-    <div class="app">
-        <div class="sidebar glass-panel" style="overflow-y: auto;">
-            <div class="logo">
-                <i class="fas fa-project-diagram"></i>
-                <h1>МережаЗв'язків</h1>
-            </div>
-            
-            <nav class="menu">
-                <a href="#" onclick="switchTab(0)" class="active"><i class="fas fa-network-wired"></i>Зв'язки</a>
-                <a href="#" onclick="switchTab(1)"><i class="fas fa-users"></i> Профілі</a>
-                <a href="#" onclick="switchTab(2)"><i class="fas fa-brain"></i>Рекомендації</a>
-                <a href="#" onclick="switchTab(3)"><i class="fas fa-hashtag"></i> Хмара інтересів</a>
-            </nav>
-
-            <div class="custom-user-panel glass-panel" style="padding: 12px; margin-top: 15px; border-radius: 8px;">
-                <h4 style="color:var(--accent-pink); font-size:13px; margin-bottom:8px;"><i class="fas fa-user-plus"></i> Створити учасника</h4>
-                <input type="text" id="new-user-name" placeholder="Ім'я прізвище..." style="width:100%; padding:6px; background:rgba(0,0,0,0.3); border:1px solid var(--glass-border); color:white; border-radius:4px; font-size:12px; outline:none; margin-bottom:6px;">
-                <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">Оберіть інтереси:</div>
-                <div id="interests-selector" style="max-height: 110px; overflow-y: auto; background: rgba(0,0,0,0.2); padding: 4px; border-radius: 4px; margin-bottom:8px;"></div>
-                <button onclick="createNewUser()" class="btn primary full-width" style="padding: 6px; font-size:12px;">Аналізувати й додати</button>
-            </div>
-            
-            <div class="stats">
-                <div class="stat-item glass-panel">
-                    <span class="stat-value" id="total-people">0</span>
-                    <span class="stat-label">Вершин (N)</span>
-                </div>
-                <div class="stat-item glass-panel">
-                    <span class="stat-value" id="total-edges">0</span>
-                    <span class="stat-label">Ребер (E)</span>
-                </div>
-            </div>
-            
-            <div class="search-box">
-                <input type="text" id="global-search" placeholder="Пошук людини (Enter)..." onkeyup="searchPeople(event)">
-            </div>
-        </div>
-        
-        <div class="main-content">
-            <header class="glass-panel">
-                <h2 id="page-title">Соціальна мережа пошуку друзів</h2>
-                <div class="header-actions" style="display:flex; gap:8px;">
-                    <button onclick="init3DMode()" class="btn primary" style="background: linear-gradient(90deg, #8e2de2, #4a00e0);">
-                        <i class="fas fa-cube"></i> Увімкнути 3D
-                    </button>
-                    <button onclick="initARMode()" class="btn outline-pink" style="z-index: 100;">
-                        <i class="fas fa-vr-cardboard"></i> Увімкнути AR
-                    </button>
-                    <button onclick="findHub()" class="btn outline-pink">
-                        <i class="fas fa-bullseye"></i> Знайти Хаб
-                    </button>
-                    <button onclick="randomizeConnections()" class="btn secondary">
-                        <i class="fas fa-random"></i> Рандомізувати
-                    </button>
-                    <button onclick="resetGraph()" class="btn danger">
-                        <i class="fas fa-trash-alt"></i> Очистити
-                    </button>
-                </div>
-            </header>
-            
-            <div id="tab-0" class="tab-content active">
-                <div class="graph-wrapper">
-                    <div class="graph-container glass-panel">
-                        <svg id="graph-svg" width="100%" height="100%"></svg>
-                        <div class="graph-legend glass-panel">
-                            <div><span class="node-dot"></span> Людина (Вершина)</div>
-                            <div><span class="edge-line" style="background:var(--edge-color);"></span> Дружні зв'язки (Ребро)</div>
-                            <div style="margin-top: 8px; font-size: 11px; opacity: 0.7;">Товщина ребра = Сила зв'язку</div>
-                        </div>
-                    </div>
-                    
-                    <div id="floating-panel" class="floating-panel glass-panel hidden">
-                        <button class="close-btn" onclick="closeFloatingPanel()"><i class="fas fa-times"></i></button>
-                        <div class="profile-header">
-                            <div class="avatar" id="panel-avatar">А</div>
-                            <h3 id="panel-name">Ім'я</h3>
-                        </div>
-                        
-                        <div class="panel-section">
-                            <h4>Інтереси</h4>
-                            <div id="panel-interests" class="interests"></div>
-                        </div>
-
-                        <div class="panel-section">
-                            <h4><i class="fas fa-map-marker-alt"></i> Люди поруч</h4>
-                            <div id="panel-nearby"></div>
-                        </div>
-
-                        <div class="panel-section">
-                            <h4>Рекомендації</h4>
-                            <div id="panel-recommendation" class="rec-mini-card"></div>
-                        </div>
-                        
-                        <div class="actions">
-                            <button onclick="highlightSimilarNodes()" class="btn primary full-width">
-                                <i class="fas fa-magic"></i> Знайти схожих . . .
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <div id="tab-1" class="tab-content">
-                <div class="profile-grid" id="profile-grid"></div>
-            </div>
-            
-            <div id="tab-2" class="tab-content">
-                <h2></h2>
-                <p class="subtitle" style="color:var(--text-muted)"></p>
-                <div id="recommendations-list" class="recommendations-list mt-4"></div>
-            </div>
-            
-            <div id="tab-3" class="tab-content">
-                <h2>Густота інтересів у топології</h2>
-                <div id="all-interests" class="interests-cloud mt-4"></div>
-            </div>
-        </div>
-        
-        <button onclick="toggleAddMode()" id="fab" class="fab" title="Режим редагування зв'язків">
-            <i class="fas fa-link"></i>
-        </button>
-
-        <div id="context-menu" class="context-menu glass-panel hidden">
-            <button id="delete-edge-btn" class="context-btn danger-text">
-                <i class="fas fa-unlink"></i> Розірвати зв'язок
-            </button>
-        </div>
-    </div>
-    
-    <div id="toast" class="toast glass-panel hidden"></div>
-
-    <script src="data.js"></script>
-    <script src="graph.js"></script>
-    <script src="ui.js"></script>
-    <script src="xr.js"></script>
-</body>
-</html>
-```[cite: 4]
-
-### `styles.css`
-```css
 /* styles.css */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
+    /* Основні кольори: темно-сливовий фон, щоб не виглядало як стандартний ШІ-шаблон */
     --bg-dark: #110d13;
     --bg-gradient: linear-gradient(135deg, #151017, #1d141c, #0f0b10);
     --glass-bg: rgba(30, 25, 45, 0.4);
@@ -171,6 +16,7 @@
     --edge-color: rgba(142, 45, 226, 0.6);
 }
 
+/* Скидаємо стандартні відступи браузера і ставимо нормальний шрифт */
 * {
     margin: 0;
     padding: 0;
@@ -178,6 +24,7 @@
     font-family: 'Inter', sans-serif;
 }
 
+/* Розтягуємо сторінку на весь екран без зайвих скролів */
 body {
     background: var(--bg-gradient);
     color: var(--text-main);
@@ -185,7 +32,7 @@ body {
     overflow: hidden;
 }
 
-/* Glassmorphism Utilities */
+/* Ефект матового скла для карток і панелей */
 .glass-panel {
     background: var(--glass-bg);
     backdrop-filter: blur(16px);
@@ -194,6 +41,7 @@ body {
     box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
 }
 
+/* Клас, щоб швидко ховати елементи */
 .hidden {
     display: none !important;
     opacity: 0;
@@ -203,9 +51,10 @@ body {
 .mt-4 { margin-top: 1.5rem; }
 .full-width { width: 100%; justify-content: center; }
 
-/* Layout */
+/* Основна сітка: зліва меню, справа робоча зона */
 .app { display: flex; height: 100vh; }
 
+/* Ліва бічна панель */
 .sidebar {
     width: 280px;
     padding: 24px;
@@ -215,6 +64,7 @@ body {
     border-right: 1px solid var(--glass-border);
 }
 
+/* Логотип із легким рожевим підсвічуванням */
 .logo {
     display: flex;
     align-items: center;
@@ -226,6 +76,7 @@ body {
 
 .logo h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.5px; }
 
+/* Пункти навігації в меню */
 .menu a {
     display: flex;
     align-items: center;
@@ -244,11 +95,13 @@ body {
     border-left: 3px solid var(--accent-pink);
 }
 
+/* Лічильники вершин і ребер */
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 30px 0; }
 .stat-item { padding: 16px; border-radius: 12px; text-align: center; }
 .stat-value { display: block; font-size: 24px; font-weight: 700; color: var(--accent-pink); }
 .stat-label { font-size: 12px; color: var(--text-muted); }
 
+/* Поле пошуку в сайдбарі */
 .search-box input {
     width: 100%;
     padding: 12px 16px;
@@ -261,6 +114,7 @@ body {
 }
 .search-box input:focus { border-color: var(--accent-pink); }
 
+/* Права частина з шапкою та графом */
 .main-content { flex: 1; display: flex; flex-direction: column; position: relative; }
 
 header {
@@ -271,7 +125,7 @@ header {
     z-index: 5;
 }
 
-/* Buttons */
+/* Стилі для всіх кнопок */
 .btn {
     padding: 10px 18px;
     border: none;
@@ -302,18 +156,19 @@ header {
 .btn.danger { background: rgba(255, 75, 75, 0.1); color: var(--danger); border: 1px solid rgba(255, 75, 75, 0.3); }
 .btn.danger:hover { background: rgba(255, 75, 75, 0.2); }
 
-/* Tabs */
+/* Вкладки (Граф, Профілі, Рекомендації, Хмара) */
 .tab-content { display: none; flex: 1; padding: 32px; overflow-y: auto; }
 .tab-content.active { display: block; animation: fadeIn 0.4s ease; }
 
 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
-/* Graph Area */
+/* Зона з інтерактивним графом */
 .graph-wrapper { display: flex; height: 100%; position: relative; gap: 20px; }
 .graph-container { flex: 1; border-radius: 16px; position: relative; overflow: hidden; }
 #graph-svg { width: 100%; height: 100%; cursor: grab; }
 #graph-svg:active { cursor: grabbing; }
 
+/* Підказка в лівому нижньому куті графа */
 .graph-legend {
     position: absolute;
     bottom: 20px;
@@ -325,7 +180,7 @@ header {
 .node-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--accent-pink); margin-right: 6px; }
 .edge-line { display: inline-block; width: 20px; height: 3px; background: var(--edge-color); margin-right: 6px; vertical-align: middle; }
 
-/* Floating Panel */
+/* Бічна картка людини, яка виїжджає при кліку на вершину */
 .floating-panel {
     width: 320px;
     border-radius: 16px;
@@ -345,19 +200,21 @@ header {
 .profile-header { display: flex; align-items: center; gap: 16px; }
 .avatar { width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(45deg, var(--accent-pink), var(--accent-purple)); display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: bold; box-shadow: 0 0 15px rgba(255, 126, 179, 0.4); }
 
+/* Теги інтересів */
 .interests { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .interest-tag { background: rgba(142, 45, 226, 0.2); border: 1px solid rgba(142, 45, 226, 0.4); padding: 5px 12px; border-radius: 20px; font-size: 12px; color: #e0d4fc; }
 
+/* Міні-картка рекомендації всередині профілю */
 .rec-mini-card { background: rgba(0,0,0,0.2); padding: 12px; border-radius: 10px; border: 1px dashed var(--glass-border); margin-top: 8px; font-size: 13px; cursor: pointer; transition: background 0.2s; }
 .rec-mini-card:hover { background: rgba(255, 126, 179, 0.1); border-color: var(--accent-pink); }
 
-/* Context Menu */
+/* Контекстне меню по правому кліку на лінію зв'язку */
 .context-menu { position: absolute; padding: 8px; border-radius: 10px; z-index: 1000; min-width: 180px; }
 .context-btn { width: 100%; text-align: left; padding: 10px 12px; background: none; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; display: flex; gap: 8px; align-items: center; }
 .context-btn:hover { background: rgba(255, 255, 255, 0.1); }
 .danger-text { color: var(--danger); }
 
-/* FAB */
+/* Кругла плаваюча кнопка для додавання/видалення зв'язків */
 .fab {
     position: fixed;
     bottom: 30px;
@@ -378,1138 +235,28 @@ header {
 .fab:hover { transform: scale(1.1); background: var(--accent-pink); color: white; }
 .fab.active { background: var(--accent-pink); color: white; animation: pulse 1.5s infinite; }
 
+/* Анімація пульсації, коли увімкнено режим з'єднання вершин */
 @keyframes pulse {
     0% { box-shadow: 0 0 0 0 rgba(255, 126, 179, 0.7); }
     70% { box-shadow: 0 0 0 15px rgba(255, 126, 179, 0); }
     100% { box-shadow: 0 0 0 0 rgba(255, 126, 179, 0); }
 }
 
-/* Profiles Grid */
+/* Сітка карток на вкладці "Профілі" */
 .profile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
 .profile-card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 16px; padding: 20px; cursor: pointer; transition: all 0.3s; }
 .profile-card:hover { transform: translateY(-5px); border-color: var(--accent-pink); box-shadow: 0 10px 20px rgba(0,0,0,0.4); }
 
-/* Recs list */
+/* Картки на вкладці "Рекомендації" */
 .rec-card { display: flex; justify-content: space-between; align-items: center; background: var(--glass-bg); border: 1px solid var(--glass-border); padding: 16px 20px; border-radius: 12px; margin-bottom: 12px; }
 
-/* Node Animations */
+/* Підсвічування та затемнення вершин і ліній під час пошуку схожих */
 .node { transition: all 0.3s ease; }
 .node.dimmed { opacity: 0.15; }
 .node.highlighted circle { stroke: #fff; stroke-width: 4px; filter: drop-shadow(0 0 8px var(--accent-pink)); }
 .link.dimmed { opacity: 0.05; }
 .link.highlighted { stroke: var(--accent-pink) !important; stroke-opacity: 1 !important; }
 
-/* Toast */
+/* Спливаючі повідомлення знизу справа */
 .toast { position: fixed; bottom: 100px; right: 30px; padding: 12px 24px; border-radius: 8px; z-index: 1000; font-weight: 500; border-left: 4px solid var(--accent-pink); }
 ```[cite: 3]
-
-### `data.js`
-```javascript
-// data.js
-let people = [];
-let edges = [];
-
-const interestPool = [
-    "WebXR", "Геймдев", "Аніме", "Кіберспорт", "ШІ та ML", "UI/UX Дизайн",
-    "Genshin Impact", "3D Моделювання", "Теорія Графів", "C++", "JavaScript", "React",
-    "Blender", "Figma", "AR/VR", "Кіно", "Музика", "Фотографія", "Спорт",
-    "Література", "Малювання", "Естетика", "Стримінг", "Криптовалюта", "Робототехніка",
-    "Косплей", "Фізика", "Хімія", "Історія", "Психологія", "Стартапи", "Велоспорт"
-];
-
-const names = [
-    "Анастасія", "Максим", "Софія", "Дмитро", "Ольга", "Іван", "Марія", 
-    "Артем", "Катерина", "Олександр", "Поліна", "Віктор", "Анна", 
-    "Єгор", "Вікторія", "Тимофій", "Єлизавета", "Михайло", "Дарина",
-    "Roman", "Аліна", "Кирило", "Вероніка", "Богдан", "Юлія", "Павло",
-    "Христина", "Ігор"
-];
-
-function generatePeople(count = 25) {
-    people = [];
-    for (let i = 0; i < count; i++) {
-        const shuffled = [...interestPool].sort(() => 0.5 - Math.random());
-        const interests = shuffled.slice(0, 4);
-        
-        people.push({
-            id: i,
-            name: names[i % names.length] + " " + String.fromCharCode(65 + Math.floor(i/10)),
-            interests: interests,
-            x: Math.random() * 800,
-            y: Math.random() * 600,
-            z: (Math.random() - 0.5) * 300 // 3D координата для AR простору
-        });
-    }
-    
-    edges = [];
-    for (let i = 0; i < 50; i++) {
-        let a = Math.floor(Math.random() * count);
-        let b = Math.floor(Math.random() * count);
-        if (a !== b) addEdge(a, b);
-    }
-    
-    computeGNNEmbeddings();
-}
-
-// === МАШИННЕ НАВЧАННЯ: GRAPH CONVOLUTIONAL NETWORK (GCN) ===
-function computeGNNEmbeddings() {
-    const N = people.length;
-    const M = interestPool.length;
-    if (N === 0) return;
-
-    // 1. Створення матриці ознак X (One-Hot encoding інтересів)
-    let X = Array(N).fill(0).map(() => Array(M).fill(0));
-    people.forEach((p, idx) => {
-        p.interests.forEach(interest => {
-            const intIdx = interestPool.indexOf(interest);
-            if (intIdx !== -1) X[idx][intIdx] = 1;
-        });
-    });
-
-    // 2. Побудова матриці суміжності з урахуванням self-loops (A_hat = A + I)
-    let A_hat = Array(N).fill(0).map(() => Array(N).fill(0));
-    for (let i = 0; i < N; i++) A_hat[i][i] = 1; // Self-loop
-    edges.forEach(([u, v]) => {
-        if (u < N && v < N) {
-            A_hat[u][v] = 1;
-            A_hat[v][u] = 1;
-        }
-    });
-
-    // 3. Розрахунок матриці ступенів D_hat та симетричне нормування (D^-0.5 * A_hat * D^-0.5)
-    let degrees = Array(N).fill(0);
-    for (let i = 0; i < N; i++) {
-        for (let j = 0; j < N; j++) degrees[i] += A_hat[i][j];
-    }
-
-    let A_norm = Array(N).fill(0).map(() => Array(N).fill(0));
-    for (let i = 0; i < N; i++) {
-        for (let j = 0; j < N; j++) {
-            if (degrees[i] > 0 && degrees[j] > 0) {
-                A_norm[i][j] = A_hat[i][j] / Math.sqrt(degrees[i] * degrees[j]);
-            }
-        }
-    }
-
-    // 4. Прохід шару 1 (Message Passing): H1 = ReLU(A_norm * X * W1)
-    let W1 = Array(M).fill(0).map((_, i) => Array(8).fill(0).map((_, j) => Math.sin(i + j * 0.5)));
-    let H1 = Array(N).fill(0).map(() => Array(8).fill(0));
-    
-    // Множення A_norm * X
-    let AX = Array(N).fill(0).map(() => Array(M).fill(0));
-    for (let i = 0; i < N; i++) {
-        for (let j = 0; j < M; j++) {
-            for (let k = 0; k < N; k++) AX[i][j] += A_norm[i][k] * X[k][j];
-        }
-    }
-    // Множення на W1 та активація ReLU
-    for (let i = 0; i < N; i++) {
-        for (let j = 0; j < 8; j++) {
-            let sum = 0;
-            for (let k = 0; k < M; k++) sum += AX[i][k] * W1[k][j];
-            H1[i][j] = Math.max(0, sum); // ReLU
-        }
-    }
-
-    people.forEach((p, idx) => {
-        p.gnnEmbedding = H1[idx];
-    });
-}
-
-function calculateCosineSimilarity(p1, p2) {
-    if (!p1.gnnEmbedding || !p2.gnnEmbedding) return 0;
-    let dotProduct = 0, normA = 0, normB = 0;
-    for (let i = 0; i < p1.gnnEmbedding.length; i++) {
-        dotProduct += p1.gnnEmbedding[i] * p2.gnnEmbedding[i];
-        normA += p1.gnnEmbedding[i] * p1.gnnEmbedding[i];
-        normB += p2.gnnEmbedding[i] * p2.gnnEmbedding[i];
-    }
-    if (normA === 0 || normB === 0) return 0;
-    return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
-}
-
-function getSharedInterests(id1, id2) {
-    const p1 = people.find(p => p.id === id1);
-    const p2 = people.find(p => p.id === id2);
-    if (!p1 || !p2) return [];
-    return p1.interests.filter(i => p2.interests.includes(i));
-}
-
-// ВИПРАВЛЕНА СИСТЕМА ПІДБОРУ: Більше ніякого рандому, розрахунок йде за реальними інтересами
-function getRecommendations(personId) {
-    const person = people.find(p => p.id === personId);
-    if (!person) return [];
-    
-    return people
-        .filter(p => p.id !== personId)
-        // Виключаємо тих, з ким зв'язок уже встановлено
-        .filter(p => !edges.some(e => (e[0] === personId && e[1] === p.id) || (e[0] === p.id && e[1] === personId)))
-        .map(p => {
-            const shared = getSharedInterests(personId, p.id);
-            const gnnSim = calculateCosineSimilarity(person, p);
-            
-            // Розраховуємо точний відсоток збігу інтересів (пропорція перетину)
-            const directInterestSim = shared.length / Math.max(1, person.interests.length);
-            
-            // Робимо гібридну оцінку, де 80% — це чисті спільні інтереси, а 20% — це топологічна вага GNN
-            const finalScore = shared.length > 0 ? (0.8 * directInterestSim + 0.2 * gnnSim) : 0;
-            
-            return { 
-                ...p, 
-                similarity: Math.min(1, Math.max(0, finalScore)), 
-                shared: shared 
-            };
-        })
-        // ЖОРСТКИЙ ФІЛЬТР: якщо немає жодного спільного інтересу — людина не підходить для рекомендації
-        .filter(p => p.shared.length > 0)
-        // СОРТУВАННЯ: Спочатку ті, у кого найбільша кількість спільних інтересів
-        .sort((a, b) => b.shared.length - a.shared.length || b.similarity - a.similarity);
-}
-
-function addCustomPerson(name, selectedInterests) {
-    const newId = people.length > 0 ? Math.max(...people.map(p => p.id)) + 1 : 0;
-    const newPerson = {
-        id: newId,
-        name: name,
-        interests: selectedInterests,
-        x: 200 + Math.random() * 400,
-        y: 200 + Math.random() * 200,
-        z: (Math.random() - 0.5) * 200
-    };
-    people.push(newPerson);
-    computeGNNEmbeddings();
-    return newPerson;
-}
-
-function addEdge(id1, id2) {
-    const a = Math.min(id1, id2);
-    const b = Math.max(id1, id2);
-    if (!edges.some(e => e[0] === a && e[1] === b) && a !== b) {
-        edges.push([a, b]);
-        computeGNNEmbeddings(); 
-        return true;
-    }
-    return false;
-}
-
-function removeEdge(id1, id2) {
-    const a = Math.min(id1, id2);
-    const b = Math.max(id1, id2);
-    const initialLength = edges.length;
-    edges = edges.filter(e => !(e[0] === a && e[1] === b));
-    computeGNNEmbeddings();
-    return edges.length < initialLength;
-}
-```[cite: 6]
-
-### `graph.js`
-```javascript
-// graph.js
-let svg, simulation, nodesGroup, linksGroup;
-let isAddMode = false;
-let selectedForConnection = null;
-let currentHighlightedNode = null;
-
-function initGraph() {
-    svg = d3.select("#graph-svg");
-    svg.selectAll("*").remove();
-
-    const container = document.querySelector('.graph-container');
-    const width = container.clientWidth || 800;
-    const height = container.clientHeight || 600;
-
-    simulation = d3.forceSimulation(people)
-        .force("link", d3.forceLink().id(d => d.id).distance(130).strength(0.4))
-        .force("charge", d3.forceManyBody().strength(-700))
-        .force("center", d3.forceCenter(width / 2, height / 2))
-        .force("collision", d3.forceCollide().radius(40));
-
-    linksGroup = svg.append("g").attr("class", "links");
-    nodesGroup = svg.append("g").attr("class", "nodes");
-
-    updateGraphElements();
-    simulation.on("tick", ticked);
-    
-    d3.select("body").on("click", () => {
-        document.getElementById("context-menu").classList.add("hidden");
-    });
-}
-
-function updateGraphElements() {
-    const linkData = edges.map(([source, target]) => {
-        const sNode = people.find(p => p.id === source);
-        const tNode = people.find(p => p.id === target);
-        const sharedCount = sNode && tNode ? getSharedInterests(sNode.id, tNode.id).length : 0;
-        return { source: sNode, target: tNode, sharedCount: sharedCount };
-    });
-
-    // Оновлення зв'язків (ребер)
-    const links = linksGroup.selectAll("line").data(linkData, d => `${d.source.id}-${d.target.id}`);
-    links.exit().remove();
-
-    const linksEnter = links.enter().append("line")
-        .attr("class", "link")
-        .attr("stroke", "var(--edge-color)")
-        // ТОЛСТЫЕ ЛИНИИ: Толщина зависит от количества общих интересов
-        .attr("stroke-width", d => 2 + (d.sharedCount * 3))
-        // ПУНКТИР И АНИМАЦИЯ УБРАНЫ: Линии теперь всегда сплошные
-        .style("stroke-dasharray", "none")
-        .style("animation", "none")
-        // Непрозрачность увеличивается, если общих интересов больше
-        .attr("stroke-opacity", d => 0.4 + (d.sharedCount * 0.15))
-        .on("contextmenu", handleContextMenu);
-
-    linksEnter.merge(links);
-
-    // Оновлення вершин (Вузлів): Пакуємо все в один «g», щоб уникнути десинхронізації тексту
-    const nodes = nodesGroup.selectAll("g.node").data(people, d => d.id);
-    nodes.exit().remove();
-
-    const nodesEnter = nodes.enter().append("g")
-        .attr("class", "node")
-        .call(d3.drag()
-            .on("start", dragstarted)
-            .on("drag", dragged)
-            .on("end", dragended))
-        .on("click", handleNodeClick);
-
-    nodesEnter.append("circle")
-        .attr("r", 24)
-        .attr("fill", "var(--glass-bg)")
-        .attr("stroke", "var(--accent-pink)")
-        .attr("stroke-width", 2);
-
-    nodesEnter.append("text")
-        .attr("text-anchor", "middle")
-        .attr("dy", 5)
-        .attr("fill", "var(--text-main)")
-        .style("font-size", "11px")
-        .style("font-weight", "600")
-        .style("pointer-events", "none")
-        .text(d => d.name.split(" ")[0]);
-
-    nodesEnter.merge(nodes);
-
-    simulation.nodes(people);
-    simulation.force("link").links(linkData);
-    simulation.alpha(0.3).restart();
-    
-    updateStats();
-}
-
-function ticked() {
-    // Оновлення позицій ліній
-    linksGroup.selectAll("line")
-        .attr("x1", d => d.source.x)
-        .attr("y1", d => d.source.y)
-        .attr("x2", d => d.target.x)
-        .attr("y2", d => d.target.y);
-
-    // СИНХРОННЕ ПЕРЕМІЩЕННЯ: Рухаємо весь контейнер разом із текстом
-    nodesGroup.selectAll("g.node")
-        .attr("transform", d => `translate(${d.x},${d.y})`);
-}
-
-function handleNodeClick(event, d) {
-    event.stopPropagation();
-    if (isAddMode) {
-        if (!selectedForConnection) {
-            selectedForConnection = d;
-            showToast(`Вибрано: ${d.name}. Клікніть на іншу людину.`);
-            d3.select(this).select("circle").attr("stroke", "#fff").attr("stroke-width", 4);
-        } else {
-            if (selectedForConnection.id !== d.id) {
-                const added = addEdge(selectedForConnection.id, d.id);
-                if (added) {
-                    showToast(`Зв'язок створено!`);
-                } else {
-                    removeEdge(selectedForConnection.id, d.id);
-                    showToast(`Зв'язок розірвано.`);
-                }
-                updateGraphElements();
-            }
-            selectedForConnection = null;
-            nodesGroup.selectAll("circle").attr("stroke", "var(--accent-pink)").attr("stroke-width", 2);
-        }
-    } else {
-        openNodePanel(d);
-    }
-}
-
-function handleContextMenu(event, d) {
-    event.preventDefault();
-    event.stopPropagation();
-    const menu = document.getElementById("context-menu");
-    menu.style.left = `${event.pageX}px`;
-    menu.style.top = `${event.pageY}px`;
-    menu.classList.remove("hidden");
-    
-    const btn = document.getElementById("delete-edge-btn");
-    btn.onclick = () => {
-        removeEdge(d.source.id, d.target.id);
-        updateGraphElements();
-        menu.classList.add("hidden");
-        showToast("Зв'язок розірвано");
-    };
-}
-
-function animateSearch(targetNodeId) {
-    const node = people.find(p => p.id === targetNodeId);
-    if (!node) return;
-    
-    currentHighlightedNode = node;
-    nodesGroup.selectAll(".node").classed("dimmed", true).classed("highlighted", false);
-    linksGroup.selectAll(".link").classed("dimmed", true).classed("highlighted", false);
-    
-    nodesGroup.selectAll(".node").filter(d => d.id === targetNodeId)
-        .classed("dimmed", false)
-        .classed("highlighted", true);
-        
-    const recs = getRecommendations(targetNodeId).slice(0, 3);
-    const recIds = recs.map(r => r.id);
-    
-    nodesGroup.selectAll(".node").filter(d => recIds.includes(d.id))
-        .classed("dimmed", false)
-        .select("circle")
-        .attr("stroke", "var(--accent-purple)");
-}
-
-function resetHighlights() {
-    currentHighlightedNode = null;
-    nodesGroup.selectAll(".node")
-        .classed("dimmed", false)
-        .classed("highlighted", false)
-        .select("circle")
-        .attr("stroke", "var(--accent-pink)")
-        .attr("r", 24);
-        
-    linksGroup.selectAll(".link").classed("dimmed", false);
-}
-
-function dragstarted(event) {
-    if (!event.active) simulation.alphaTarget(0.3).restart();
-    event.subject.fx = event.subject.x;
-    event.subject.fy = event.subject.y;
-}
-function dragged(event) {
-    event.subject.fx = event.x;
-    event.subject.fy = event.y;
-}
-function dragended(event) {
-    if (!event.active) simulation.alphaTarget(0);
-    event.subject.fx = null;
-    event.subject.fy = null;
-}
-```[cite: 5]
-
-### `ui.js`
-```javascript
-/// ui.js
-document.addEventListener("DOMContentLoaded", () => {
-    generatePeople(25);
-    initGraph();
-    updateStats();
-    buildInterestCheckboxes();
-    
-    document.getElementById("graph-svg").addEventListener("click", () => {
-        if(!isAddMode) resetHighlights();
-    });
-});
-
-function updateStats() {
-    document.getElementById("total-people").textContent = people.length;
-    document.getElementById("total-edges").textContent = edges.length;
-}
-
-function switchTab(tabIndex) {
-    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-    document.getElementById(`tab-${tabIndex}`).classList.add('active');
-    
-    document.querySelectorAll('.menu a').forEach((el, i) => {
-        if (i === tabIndex) el.classList.add('active');
-        else el.classList.remove('active');
-    });
-    
-    if (tabIndex === 1) renderProfiles();
-    if (tabIndex === 2) renderRecommendationsTab();
-    if (tabIndex === 3) renderInterests();
-}
-
-function toggleAddMode() {
-    isAddMode = !isAddMode;
-    const fab = document.getElementById("fab");
-    selectedForConnection = null;
-    
-    if (isAddMode) {
-        fab.classList.add("active");
-        fab.innerHTML = '<i class="fas fa-magic"></i>';
-        showToast("Режим зв'язків: Клікніть на дві вершини поспіль.");
-        document.getElementById("graph-svg").style.cursor = "crosshair";
-    } else {
-        fab.classList.remove("active");
-        fab.innerHTML = '<i class="fas fa-link"></i>';
-        showToast("Режим редагування вимкнено.");
-        document.getElementById("graph-svg").style.cursor = "grab";
-        resetHighlights();
-    }
-}
-
-function openNodePanel(person) {
-    const panel = document.getElementById("floating-panel");
-    document.getElementById("panel-name").textContent = person.name;
-    document.getElementById("panel-avatar").textContent = person.name[0];
-    
-    const intsContainer = document.getElementById("panel-interests");
-    intsContainer.innerHTML = person.interests.map(i => `<span class="interest-tag">${i}</span>`).join('');
-    
-    renderNearbyPeople(person);
-    
-    const recs = getRecommendations(person.id);
-    const recContainer = document.getElementById("panel-recommendation");
-    
-    if (recs.length > 0) {
-        const topRec = recs[0];
-        const shared = getSharedInterests(person.id, topRec.id);
-        recContainer.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center">
-                <strong>${topRec.name}</strong>
-                <span style="color:var(--accent-pink)">${Math.round(topRec.similarity * 100)}% збіг</span>
-            </div>
-            <div style="font-size:11px; margin-top:4px; opacity:0.8">Спільне: ${shared.join(', ')}</div>
-            <button onclick="quickAddFriend(${person.id}, ${topRec.id})" class="btn outline-pink full-width mt-4" style="padding: 6px;">
-                <i class="fas fa-user-plus"></i> Додати зв'язок
-            </button>
-        `;
-    } else {
-        recContainer.innerHTML = "<div style='opacity:0.6'>Немає рекомендацій</div>";
-    }
-    
-    panel.dataset.currentId = person.id;
-    panel.classList.remove("hidden");
-}
-
-function renderNearbyPeople(centerPerson) {
-    const container = document.getElementById("panel-nearby");
-    if (!container) return;
-
-    let distances = people
-        .filter(p => p.id !== centerPerson.id)
-        .map(p => {
-            const dx = p.x - centerPerson.x;
-            const dy = p.y - centerPerson.y;
-            const dist = Math.sqrt(dx*dx + dy*dy).toFixed(1);
-            const gnnSim = calculateCosineSimilarity(centerPerson, p);
-            return { ...p, distance: parseFloat(dist), gnnSim: gnnSim };
-        });
-
-    distances.sort((a, b) => a.distance - b.distance || b.gnnSim - a.gnnSim);
-
-    container.innerHTML = distances.slice(0, 3).map(p => `
-        <div class="nearby-item" style="display:flex; justify-content:space-between; margin-top:8px; font-size:12px; background:rgba(255,255,255,0.05); padding:6px; border-radius:6px;">
-            <span>📍 <strong>${p.name}</strong></span>
-            <span style="color:var(--text-muted)">Відстань: ${p.distance}м (${Math.round(p.gnnSim*100)}%)</span>
-        </div>
-    `).join('');
-}
-
-function buildInterestCheckboxes() {
-    const container = document.getElementById("interests-selector");
-    if (!container) return;
-    container.innerHTML = interestPool.map(int => `
-        <label style="display:inline-flex; align-items:center; margin:4px; font-size:12px; background:rgba(255,255,255,0.05); padding:4px 8px; border-radius:4px; cursor:pointer;">
-            <input type="checkbox" value="${int}" style="margin-right:4px;"> ${int}
-        </label>
-    `).join('');
-}
-
-function createNewUser() {
-    const nameInput = document.getElementById("new-user-name");
-    const name = nameInput.value.trim();
-    if (!name) { showToast("Введіть ім'я!"); return; }
-
-    const checkedBoxes = document.querySelectorAll("#interests-selector input:checked");
-    const selectedInts = Array.from(checkedBoxes).map(cb => cb.value);
-
-    if (selectedInts.length === 0) { showToast("Оберіть хоча б 1 інтерес!"); return; }
-
-    const added = addCustomPerson(name, selectedInts);
-    updateGraphElements();
-    nameInput.value = "";
-    document.querySelectorAll("#interests-selector input:checked").forEach(cb => cb.checked = false);
-    
-    switchTab(0);
-    openNodePanel(added);
-    animateSearch(added.id);
-    showToast(`Користувача ${name} додано!`);
-}
-
-function closeFloatingPanel() {
-    document.getElementById("floating-panel").classList.add("hidden");
-    resetHighlights();
-}
-
-function quickAddFriend(id1, id2) {
-    addEdge(id1, id2);
-    updateGraphElements();
-    showToast("Зв'язок успішно додано!");
-    openNodePanel(people.find(p => p.id === id1));
-}
-
-function highlightSimilarNodes() {
-    const panel = document.getElementById("floating-panel");
-    const targetId = parseInt(panel.dataset.currentId);
-    animateSearch(targetId);
-}
-
-function findHub() {
-    switchTab(0);
-    let maxEdges = 0;
-    let hubId = null;
-    
-    people.forEach(p => {
-        const degree = edges.filter(e => e[0] === p.id || e[1] === p.id).length;
-        if (degree > maxEdges) { maxEdges = degree; hubId = p.id; }
-    });
-    
-    if (hubId !== null) {
-        openNodePanel(people.find(p => p.id === hubId));
-        animateSearch(hubId);
-        showToast(`Хаб топології: ${people.find(p => p.id === hubId).name} (${maxEdges} зв'язків)`);
-    }
-}
-
-function randomizeConnections() {
-    edges = [];
-    const count = people.length;
-    for (let i = 0; i < 60; i++) {
-        let a = Math.floor(Math.random() * count);
-        let b = Math.floor(Math.random() * count);
-        if (a !== b) addEdge(a, b);
-    }
-    updateGraphElements();
-    showToast("Топологію перегенеровано.");
-}
-
-function resetGraph() {
-    edges = [];
-    updateGraphElements();
-    showToast("Граф повністю очищено.");
-}
-
-function searchPeople(e) {
-    if (e.key === "Enter") {
-        const term = e.target.value.toLowerCase();
-        const found = people.find(p => p.name.toLowerCase().includes(term));
-        if (found) {
-            switchTab(0);
-            openNodePanel(found);
-            animateSearch(found.id);
-        } else {
-            showToast("Людину не знайдено");
-        }
-    }
-}
-
-function renderProfiles() {
-    const container = document.getElementById("profile-grid");
-    container.innerHTML = people.map(p => {
-        const degree = edges.filter(e => e[0] === p.id || e[1] === p.id).length;
-        return `
-        <div class="profile-card" onclick="switchTab(0); openNodePanel(people.find(pe => pe.id === ${p.id})); animateSearch(${p.id})">
-            <h3 style="color:var(--accent-pink); margin-bottom:12px;">${p.name}</h3>
-            <div class="interests">
-                ${p.interests.map(i => `<span class="interest-tag">${i}</span>`).join('')}
-            </div>
-            <div style="margin-top:16px; font-size:13px; color:var(--text-muted)">
-                <i class="fas fa-link"></i> Топологічний ступінь: ${degree}
-            </div>
-        </div>
-    `}).join('');
-}
-
-function renderRecommendationsTab() {
-    const container = document.getElementById("recommendations-list");
-    let html = '';
-    
-    people.forEach(person => {
-        const recs = getRecommendations(person.id);
-        if (recs.length > 0) {
-            html += `
-                <div class="rec-card">
-                    <div>
-                        <strong style="color:white">${person.name}</strong> 
-                        <i class="fas fa-arrow-right mx-2" style="color:var(--text-muted); font-size:12px; margin:0 10px;"></i> 
-                        <span style="color:var(--accent-pink)">${recs[0].name}</span>
-                        <div style="font-size:12px; color:var(--text-muted); margin-top:5px;">
-                            Точний збіг: <strong>${Math.round(recs[0].similarity * 100)}%</strong> | Спільне: ${recs[0].shared.join(', ')}
-                        </div>
-                    </div>
-                    <button onclick="quickAddFriend(${person.id}, ${recs[0].id}); switchTab(0)" class="btn outline-pink">
-                        <i class="fas fa-plus"></i>
-                    </button>
-                </div>
-            `;
-        }
-    });
-    container.innerHTML = html;
-}
-
-function renderInterests() {
-    const counts = {};
-    people.forEach(p => { p.interests.forEach(i => { counts[i] = (counts[i] || 0) + 1; }); });
-    const container = document.getElementById("all-interests");
-    container.innerHTML = Object.entries(counts)
-        .sort((a,b) => b[1] - a[1])
-        .map(([int, count]) => `
-            <div class="interest-tag" style="font-size:14px; padding:8px 16px; background:rgba(255,126,179,0.1); border-color:var(--accent-pink)">
-                ${int} <span style="opacity:0.6; margin-left:6px;">${count}</span>
-            </div>
-        `).join('');
-}
-
-let toastTimeout;
-function showToast(message) {
-    const toast = document.getElementById("toast");
-    toast.textContent = message;
-    toast.classList.remove("hidden");
-    clearTimeout(toastTimeout);
-    toastTimeout = setTimeout(() => { toast.classList.add("hidden"); }, 3000);
-}
-
-// =========================================================
-// 3D ВІЗУАЛІЗАЦІЯ (Three.js + OrbitControls)
-// =========================================================
-let xrScene, xrCamera, xrRenderer, xrContainer;
-let meshes = {};
-let graphGroup;
-
-function init3DMode() {
-    start3DMode();
-}
-
-function start3DMode() {
-    showToast("Ініціалізація 3D-симуляції.");
-    
-    xrContainer = document.createElement("div");
-    xrContainer.style.position = "fixed";
-    xrContainer.style.top = "0"; 
-    xrContainer.style.left = "0";
-    xrContainer.style.width = "100vw"; 
-    xrContainer.style.height = "100vh";
-    xrContainer.style.zIndex = "999"; 
-    xrContainer.style.overflow = "hidden";
-    xrContainer.style.background = "#110d13"; // Тёмный фон замість камери
-    document.body.appendChild(xrContainer);
-
-    let closeBtn = document.createElement("button");
-    closeBtn.innerHTML = '<i class="fas fa-times"></i> Вийти з 3D';
-    closeBtn.className = "btn danger";
-    closeBtn.style.position = "absolute"; 
-    closeBtn.style.top = "20px"; 
-    closeBtn.style.right = "20px";
-    closeBtn.style.zIndex = "1000";
-    closeBtn.onclick = () => { 
-        xrContainer.remove(); 
-    };
-    xrContainer.appendChild(closeBtn);
-
-    let info = document.createElement("div");
-    info.style.position = "absolute"; 
-    info.style.bottom = "20px"; 
-    info.style.left = "20px";
-    info.style.zIndex = "1000"; 
-    info.style.background = "rgba(0,0,0,0.8)";
-    info.style.padding = "15px"; 
-    info.style.borderRadius = "10px"; 
-    info.style.fontSize = "13px";
-    info.innerHTML = `
-        <h4 style="color:var(--accent-pink)">Симуляція 3D</h4>
-        <p style="margin-top:4px;">ЛКМ - обертання, Коліщатко - наближення, ПКМ - рух.</p>
-        <p style="margin-top:4px;">Клікніть на 3D-сферу для керування зв'язками.</p>
-        <div style="margin-top:8px; display:flex; gap:5px;">
-           <button onclick="window.randomizeConnections(); window.refresh3D();" class="btn secondary" style="padding:4px 8px; font-size:11px;">Рандом</button>
-        </div>
-    `;
-    xrContainer.appendChild(info);
-
-    xrScene = new THREE.Scene();
-    xrCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 2000);
-    xrCamera.position.set(0, 0, 500);
-
-    xrRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    xrRenderer.setSize(window.innerWidth, window.innerHeight);
-    xrRenderer.setClearColor(0x000000, 0); 
-    xrRenderer.domElement.style.position = "absolute";
-    xrRenderer.domElement.style.top = "0"; 
-    xrRenderer.domElement.style.left = "0";
-    xrRenderer.domElement.style.zIndex = "2"; 
-    xrContainer.appendChild(xrRenderer.domElement);
-
-    const controls = new THREE.OrbitControls(xrCamera, xrRenderer.domElement);
-    controls.enableDamping = true; // Плавність руху
-    controls.dampingFactor = 0.05;
-
-    xrScene.add(new THREE.AmbientLight(0xffffff, 0.8));
-    const pointLight = new THREE.PointLight(0xff7eb3, 1.2, 1000);
-    pointLight.position.set(0, 200, 200);
-    xrScene.add(pointLight);
-
-    window.refresh3D = function() {
-        while(xrScene.children.length > 2) { xrScene.remove(xrScene.children[xrScene.children.length - 1]); }
-        meshes = {};
-
-        people.forEach(p => {
-            const sphere = new THREE.Mesh(new THREE.SphereGeometry(14, 32, 32), new THREE.MeshPhongMaterial({ color: 0xff7eb3, emissive: 0x2a0815, shininess: 40 }));
-            sphere.position.set(p.x - 400, -(p.y - 300), p.z || 0);
-            sphere.userData = { id: p.id, name: p.name };
-            xrScene.add(sphere);
-            meshes[p.id] = sphere;
-
-            const canvas = document.createElement('canvas');
-            canvas.width = 256; canvas.height = 64;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#ffffff'; ctx.font = 'Bold 24px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(p.name, 128, 40);
-            
-            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas) }));
-            sprite.position.set(sphere.position.x, sphere.position.y + 25, sphere.position.z);
-            sprite.scale.set(60, 15, 1);
-            xrScene.add(sprite);
-        });
-
-        edges.forEach(([u, v]) => {
-            if (meshes[u] && meshes[v]) {
-                const line = new THREE.Line(
-                    new THREE.BufferGeometry().setFromPoints([meshes[u].position, meshes[v].position]), 
-                    new THREE.LineBasicMaterial({ color: getSharedInterests(u, v).length > 0 ? 0xff7eb3 : 0x8e2de2, linewidth: 4, transparent: true, opacity: 0.6 })
-                );
-                xrScene.add(line);
-            }
-        });
-    };
-    window.refresh3D();
-
-    const raycaster = new THREE.Raycaster();
-    const mouse = new THREE.Vector2();
-
-    xrRenderer.domElement.addEventListener('click', (event) => {
-        mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-        mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
-        raycaster.setFromCamera(mouse, xrCamera);
-        
-        const intersects = raycaster.intersectObjects(xrScene.children);
-        const clickedSphere = intersects.find(i => i.object.geometry && i.object.geometry.type === "SphereGeometry");
-
-        if (clickedSphere) {
-            const pId = clickedSphere.object.userData.id;
-            if (isAddMode) {
-                if (!selectedForConnection) {
-                    selectedForConnection = people.find(p => p.id === pId);
-                    showToast(`Оберіть другу вершину.`);
-                    clickedSphere.object.material.color.setHex(0xffffff);
-                } else {
-                    if (selectedForConnection.id !== pId) {
-                        const added = addEdge(selectedForConnection.id, pId);
-                        showToast(added ? "Зв'язок створено!" : "Зв'язок розірвано!");
-                        if (!added) removeEdge(selectedForConnection.id, pId);
-                        window.refresh3D(); updateGraphElements();
-                    }
-                    selectedForConnection = null;
-                }
-            } else {
-                clickedSphere.object.material.color.setHex(0x8e2de2);
-                setTimeout(() => clickedSphere.object.material.color.setHex(0xff7eb3), 3000);
-            }
-        }
-    });
-
-    function animate() {
-        if (!document.body.contains(xrContainer)) {
-            xrRenderer.setAnimationLoop(null);
-            return;
-        }
-        
-        controls.update(); 
-        
-        xrScene.children.forEach(child => { 
-            if (child.geometry && child.geometry.type === "SphereGeometry") child.rotation.y += 0.01; 
-        });
-        
-        xrRenderer.render(xrScene, xrCamera);
-    }
-    xrRenderer.setAnimationLoop(animate);
-}
-```[cite: 2]
-
-### `xr.js`
-```javascript
-// xr.js
-async function initARMode() {
-    if (!navigator.xr) {
-        alert("Ваш пристрій або браузер не підтримує WebXR (AR/VR). Переконайтеся, що ви відкриваєте сайт через HTTPS або localhost.");
-        return;
-    }
-
-    // Тимчасово ховаємо основний інтерфейс сайту, щоб він не заважав на мобільному
-    const mainApp = document.querySelector('.app');
-    if (mainApp) mainApp.style.display = 'none';
-
-    // Створюємо контейнер для WebXR
-    const xrContainer = document.createElement('div');
-    xrContainer.id = 'xr-space-container';
-    xrContainer.style.position = 'fixed';
-    xrContainer.style.top = '0';
-    xrContainer.style.left = '0';
-    xrContainer.style.width = '100vw';
-    xrContainer.style.height = '100vh';
-    xrContainer.style.zIndex = '99999';
-    xrContainer.style.background = '#110d13';
-    document.body.appendChild(xrContainer);
-
-    // Створюємо інтерфейс керування режимами
-    const uiContainer = document.createElement('div');
-    uiContainer.style.position = 'fixed';
-    uiContainer.style.bottom = '40px';
-    uiContainer.style.left = '50%';
-    uiContainer.style.transform = 'translateX(-50%)';
-    uiContainer.style.display = 'flex';
-    uiContainer.style.gap = '15px';
-    uiContainer.style.zIndex = '100000';
-    document.body.appendChild(uiContainer);
-
-    // Додаємо стилі для кнопок перемикання режимів
-    const style = document.createElement('style');
-    style.innerHTML = `
-        .xr-control-btn {
-            padding: 12px 24px;
-            border-radius: 10px;
-            font-family: 'Inter', sans-serif;
-            font-weight: 700;
-            font-size: 16px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            min-width: 90px;
-            text-align: center;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-        }
-        .xr-control-btn.ar-mode {
-            background: transparent;
-            border: 2px solid #ffffff;
-            color: #ffffff;
-        }
-        .xr-control-btn.vr-mode {
-            background: #ffffff;
-            border: 2px solid #ffffff;
-            color: #1a1025;
-        }
-        .xr-control-btn.active-session {
-            background: #ff4b4b !important;
-            border-color: #ff4b4b !important;
-            color: #ffffff !important;
-        }
-        .xr-close-btn {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 100001;
-            padding: 10px 20px;
-            background: #ff4b4b;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-    `;
-    document.head.appendChild(style);
-
-    // Кнопка повного виходу з XR режиму
-    const closeBtn = document.createElement("button");
-    closeBtn.className = "xr-close-btn";
-    closeBtn.innerHTML = '<i class="fas fa-times"></i> Вийти';
-    document.body.appendChild(closeBtn);
-
-    // Ініціалізація Three.js сцени
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 100);
-    
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.xr.enabled = true;
-    xrContainer.appendChild(renderer.domElement);
-
-    // Освітлення
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
-    scene.add(ambientLight);
-    const dirLight = new THREE.DirectionalLight(0xff7eb3, 1.5);
-    dirLight.position.set(1, 2, 1);
-    scene.add(dirLight);
-
-    // Головна група для графа
-    const graphGroup = new THREE.Group();
-    // Ставимо граф приблизно на рівні очей (0.2м нижче камери) та на відстані 1.2 метра від користувача
-    graphGroup.position.set(0, -0.2, -1.2); 
-    scene.add(graphGroup);
-
-    // --- ПОБУДОВА РЕАЛЬНОГО ГРАФА З ДАНИХ (people та edges) ---
-    if (typeof people !== 'undefined' && people.length > 0) {
-        // Знаходимо середні координати (центр мас) D3 графа, щоб посунути його в центр 3D простору
-        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
-        
-        people.forEach(p => {
-            if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
-            if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
-            const zCoord = p.z || 0;
-            if (zCoord < minZ) minZ = zCoord; if (zCoord > maxZ) maxZ = zCoord;
-        });
-
-        const centerX = (minX + maxX) / 2;
-        const centerY = (minY + maxY) / 2;
-        const centerZ = (minZ + maxZ) / 2;
-
-        // Коефіцієнт масштабування, щоб весь граф вписувався в куб ~60см (комфортно для AR/VR)
-        const maxSpan = Math.max(maxX - minX, maxY - minY, maxZ - minZ) || 1;
-        const targetSize = 0.6; 
-        const scaleFactor = targetSize / maxSpan;
-
-        const nodeObjects = {};
-
-        // Малюємо вузли (Spheres)
-        people.forEach(person => {
-            const sphereGeo = new THREE.SphereGeometry(0.02, 16, 16); // Радіус вузла 2 см
-            const sphereMat = new THREE.MeshPhongMaterial({
-                color: 0xff7eb3, // Твій фірмовий рожевий колір
-                shininess: 80,
-                emissive: 0x3a0c20
-            });
-            const mesh = new THREE.Mesh(sphereGeo, sphereMat);
-
-            // Вираховуємо відносні координати вузла
-            const localX = ((person.x || 0) - centerX) * scaleFactor;
-            const localY = -((person.y || 0) - centerY) * scaleFactor; // Інвертуємо Y, бо в 2D D3 він йде вниз
-            const localZ = ((person.z || 0) - centerZ) * scaleFactor;
-
-            mesh.position.set(localX, localY, localZ);
-            graphGroup.add(mesh);
-
-            // Зберігаємо посилання для малювання ліній зв'язку
-            nodeObjects[person.id] = mesh.position;
-        });
-
-        // Малюємо зв'язки між вузлами (Lines)
-        if (typeof edges !== 'undefined') {
-            const lineMat = new THREE.LineBasicMaterial({
-                color: 0x8e2de2, // Фіолетовий колір зв'язків
-                transparent: true,
-                opacity: 0.6,
-                linewidth: 2 // На мобільних товщина лінії зазвичай ігнорується, але нехай буде
-            });
-
-            edges.forEach(([sourceId, targetId]) => {
-                const startPos = nodeObjects[sourceId];
-                const endPos = nodeObjects[targetId];
-
-                if (startPos && endPos) {
-                    const points = [startPos, endPos];
-                    const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
-                    const line = new THREE.Line(lineGeo, lineMat);
-                    graphGroup.add(line);
-                }
-            });
-        }
-    }
-
-    // Перемикання станів та фонів при зміні сесій
-    let currentSession = null;
-
-    function onSessionStarted(session) {
-        currentSession = session;
-        if (session.mode === 'immersive-ar') {
-            xrContainer.style.background = 'transparent'; // Прозорість для камери телефону
-            renderer.setClearAlpha(0);
-        } else {
-            xrContainer.style.background = '#110d13'; // Темний фон для VR
-            renderer.setClearAlpha(1);
-        }
-    }
-
-    function onSessionEnded() {
-        currentSession = null;
-        xrContainer.style.background = '#110d13';
-        renderer.setClearAlpha(1);
-        // Скидаємо активні класи з кнопок
-        document.querySelectorAll('.xr-control-btn').forEach(b => {
-            b.classList.remove('active-session');
-            b.textContent = b.dataset.modeName;
-        });
-    }
-
-    // Функція запуску/зупинки конкретної сесії
-    async function toggleXRSession(mode, button) {
-        if (currentSession) {
-            await currentSession.end();
-            return;
-        }
-
-        try {
-            // Використовуємо optionalFeatures замість requiredFeatures, щоб AR не падало на смартфонах без підтримки лідарів/hit-test
-            const sessionInit = { optionalFeatures: ['local-floor', 'bounded-floor', 'hit-test'] };
-            const session = await navigator.xr.requestSession(mode, sessionInit);
-            
-            button.classList.add('active-session');
-            button.textContent = 'Стоп';
-            
-            renderer.xr.setSession(session);
-            onSessionStarted(session);
-            session.addEventListener('end', onSessionEnded);
-        } catch (err) {
-            alert(`Не вдалося запустити ${mode.toUpperCase()} режим. Можливо, потрібно надати дозвіл на камеру або ваш девайс несумісний.`);
-            console.error(err);
-        }
-    }
-
-    // --- Перевірка доступності та генерація кнопок ---
-    const modesToCheck = [
-        { mode: 'immersive-ar', label: 'AR', className: 'ar-mode' },
-        { mode: 'immersive-vr', label: 'VR', className: 'vr-mode' }
-    ];
-
-    for (const item of modesToCheck) {
-        const supported = await navigator.xr.isSessionSupported(item.mode);
-        if (supported) {
-            const btn = document.createElement('button');
-            btn.className = `xr-control-btn ${item.className}`;
-            btn.textContent = item.label;
-            btn.dataset.modeName = item.label;
-            uiContainer.appendChild(btn);
-
-            btn.onclick = () => toggleXRSession(item.mode, btn);
-        }
-    }
-
-    // Якщо жоден режим не підтримується системою
-    if (uiContainer.children.length === 0) {
-        uiContainer.innerHTML = '<span style="color:#ff4b4b; background:rgba(30,25,45,0.8); padding:10px 20px; border-radius:8px; font-weight:600;">Пристрій не підтримує AR чи VR</span>';
-    }
-
-    // Логіка кнопки "Вийти"
-    closeBtn.onclick = async () => {
-        if (currentSession) {
-            await currentSession.end();
-        }
-        renderer.setAnimationLoop(null);
-        xrContainer.remove();
-        uiContainer.remove();
-        closeBtn.remove();
-        style.remove();
-        if (mainApp) mainApp.style.display = 'flex'; // Повертаємо інтерфейс сайту назад
-    };
-
-    // Головний цикл оновлення кадру WebXR
-    renderer.setAnimationLoop(() => {
-        // Повільне обертання всього графа навколо власної осі для краси
-        graphGroup.rotation.y += 0.003;
-        renderer.render(scene, camera);
-    });
-}
-```[cite: 1]
