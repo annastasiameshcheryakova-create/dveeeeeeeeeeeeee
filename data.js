@@ -1,4 +1,4 @@
-// data.js
+
 let people = [];
 let edges = [];
 
@@ -44,13 +44,11 @@ function generatePeople(count = 25) {
     computeGNNEmbeddings();
 }
 
-// === МАШИННЕ НАВЧАННЯ: GRAPH CONVOLUTIONAL NETWORK (GCN) ===
 function computeGNNEmbeddings() {
     const N = people.length;
     const M = interestPool.length;
     if (N === 0) return;
 
-    // 1. Створення матриці ознак X (One-Hot encoding інтересів)
     let X = Array(N).fill(0).map(() => Array(M).fill(0));
     people.forEach((p, idx) => {
         p.interests.forEach(interest => {
@@ -59,7 +57,6 @@ function computeGNNEmbeddings() {
         });
     });
 
-    // 2. Побудова матриці суміжності з урахуванням self-loops (A_hat = A + I)
     let A_hat = Array(N).fill(0).map(() => Array(N).fill(0));
     for (let i = 0; i < N; i++) A_hat[i][i] = 1; // Self-loop
     edges.forEach(([u, v]) => {
@@ -69,7 +66,6 @@ function computeGNNEmbeddings() {
         }
     });
 
-    // 3. Розрахунок матриці ступенів D_hat та симетричне нормування (D^-0.5 * A_hat * D^-0.5)
     let degrees = Array(N).fill(0);
     for (let i = 0; i < N; i++) {
         for (let j = 0; j < N; j++) degrees[i] += A_hat[i][j];
@@ -84,18 +80,15 @@ function computeGNNEmbeddings() {
         }
     }
 
-    // 4. Прохід шару 1 (Message Passing): H1 = ReLU(A_norm * X * W1)
     let W1 = Array(M).fill(0).map((_, i) => Array(8).fill(0).map((_, j) => Math.sin(i + j * 0.5)));
     let H1 = Array(N).fill(0).map(() => Array(8).fill(0));
     
-    // Множення A_norm * X
     let AX = Array(N).fill(0).map(() => Array(M).fill(0));
     for (let i = 0; i < N; i++) {
         for (let j = 0; j < M; j++) {
             for (let k = 0; k < N; k++) AX[i][j] += A_norm[i][k] * X[k][j];
         }
     }
-    // Множення на W1 та активація ReLU
     for (let i = 0; i < N; i++) {
         for (let j = 0; j < 8; j++) {
             let sum = 0;
@@ -127,24 +120,17 @@ function getSharedInterests(id1, id2) {
     if (!p1 || !p2) return [];
     return p1.interests.filter(i => p2.interests.includes(i));
 }
-
-// ВИПРАВЛЕНА СИСТЕМА ПІДБОРУ: Більше ніякого рандому, розрахунок йде за реальними інтересами
 function getRecommendations(personId) {
     const person = people.find(p => p.id === personId);
     if (!person) return [];
     
     return people
         .filter(p => p.id !== personId)
-        // Виключаємо тих, з ким зв'язок уже встановлено
         .filter(p => !edges.some(e => (e[0] === personId && e[1] === p.id) || (e[0] === p.id && e[1] === personId)))
         .map(p => {
             const shared = getSharedInterests(personId, p.id);
             const gnnSim = calculateCosineSimilarity(person, p);
-            
-            // Розраховуємо точний відсоток збігу інтересів (пропорція перетину)
             const directInterestSim = shared.length / Math.max(1, person.interests.length);
-            
-            // Робимо гібридну оцінку, де 80% — це чисті спільні інтереси, а 20% — це топологічна вага GNN
             const finalScore = shared.length > 0 ? (0.8 * directInterestSim + 0.2 * gnnSim) : 0;
             
             return { 
@@ -153,9 +139,7 @@ function getRecommendations(personId) {
                 shared: shared 
             };
         })
-        // ЖОРСТКИЙ ФІЛЬТР: якщо немає жодного спільного інтересу — людина не підходить для рекомендації
         .filter(p => p.shared.length > 0)
-        // СОРТУВАННЯ: Спочатку ті, у кого найбільша кількість спільних інтересів
         .sort((a, b) => b.shared.length - a.shared.length || b.similarity - a.similarity);
 }
 
