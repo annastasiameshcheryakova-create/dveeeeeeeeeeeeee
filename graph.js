@@ -1,4 +1,3 @@
-
 let svg, simulation, nodesGroup, linksGroup;
 let isAddMode = false;
 let selectedForConnection = null;
@@ -36,16 +35,18 @@ function updateGraphElements() {
         const sharedCount = sNode && tNode ? getSharedInterests(sNode.id, tNode.id).length : 0;
         return { source: sNode, target: tNode, sharedCount: sharedCount };
     });
-
+// зв'язки
     const links = linksGroup.selectAll("line").data(linkData, d => `${d.source.id}-${d.target.id}`);
     links.exit().remove();
 
     const linksEnter = links.enter().append("line")
         .attr("class", "link")
         .attr("stroke", "var(--edge-color)")
+        // Толщина зависит от количества общих интересов
         .attr("stroke-width", d => 2 + (d.sharedCount * 3))
         .style("stroke-dasharray", "none")
         .style("animation", "none")
+        // Непрозрачность увеличивается, если общих интересов больше
         .attr("stroke-opacity", d => 0.4 + (d.sharedCount * 0.15))
         .on("contextmenu", handleContextMenu);
 
@@ -86,11 +87,13 @@ function updateGraphElements() {
 }
 
 function ticked() {
+    // позиції ліній
     linksGroup.selectAll("line")
         .attr("x1", d => d.source.x)
         .attr("y1", d => d.source.y)
         .attr("x2", d => d.target.x)
         .attr("y2", d => d.target.y);
+
     nodesGroup.selectAll("g.node")
         .attr("transform", d => `translate(${d.x},${d.y})`);
 }
